@@ -1,0 +1,20 @@
+# Python environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter cache
+.ipynb_checkpoints/
+
+# Secrets
+.env
+
+# Editor settings
+.vscode/
+
+# Internal development context
+PROJECT_CONTEXT.md
