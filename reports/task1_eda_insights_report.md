@@ -1,55 +1,164 @@
-# Fremont Bridge Bicycle Traffic: EDA & Data Quality Report
+# Task 1: EDA and Data Quality Report
 
-**Data covered:** January 1, 2023 – November 30, 2026 (1,430 days; 34,316 hourly records after cleaning)  
-**Notebooks:** `notebooks/01_data_preprocessing.ipynb`, `notebooks/02_exploratory_data_analysis.ipynb`
+**Project:** Fremont Bridge Bicycle Traffic Forecasting  
+**Prepared by:** Sanjay S  
+**Data Period:** January 1, 2023 – November 30, 2026  
+**Total Days:** 1,430  
+**Cleaned Records:** 34,316  
 
----
+## 1. Dataset Overview
 
-## Overview
+The Fremont Bridge dataset contains hourly bicycle crossing
+counts collected in Seattle, USA. It consists of four columns:
+Date, Total, West and East.
 
-Across the cleaned January 2023 – November 2026 dataset, daily bicycle crossings averaged **2,843.3** (median **2,727.0**, range **105.0** to **6,755.0**), while hourly crossings averaged **118.5** (median **74.5**, max **951.0**). Three patterns stand out across these four years: ridership grew sharply—especially in 2025 and 2026—summer volume is nearly three times higher than winter, and weekday traffic peaks in the middle of the week with sharp morning and evening rush hours.
+After filtering the required period, I obtained 34,320 hourly
+records. The objective is to understand bicycle traffic
+patterns and prepare reliable data for forecasting.
 
----
+## 2. Data Quality and Missing Value Treatment
 
-## Data Quality & Missing-Value Decisions
+I checked the dataset for missing values, duplicate records,
+duplicate timestamps, negative counts and consistency between
+Total, West and East.
 
-Filtering the raw Seattle Open Data CSV to `2023-01-01 00:00` through `2026-11-30 23:00` produced all 34,320 expected hourly timestamps with no duplicate rows, no duplicate timestamps, no negative counts, and exact agreement between `Total` and `West + East` on every non-null row. Only 15 rows (0.0437%) contained `NaN` values, alongside one multi-day stretch of zeros:
+There were no duplicates, negative counts or inconsistencies
+among complete observations. However, I identified three
+major data quality issues.
 
-1. **Spring Forward DST hours (4 rows):** The `02:00 AM` rows on March 12, 2023, March 10, 2024, March 9, 2025, and March 8, 2026 are `NaN` because 2:00 AM does not exist in local Seattle time when clocks jump forward. Rather than filling them with zeros or inventing rides, I dropped those 4 placeholder rows so each Spring Forward day reflects its actual 23 hours.
-2. **Autumn Fall Back DST limitation:** On the four Fall Back Sundays (`2023-11-05`, `2024-11-03`, `2025-11-02`, `2026-11-01`), each `01:00 AM` timestamp appears only once. Because the raw timestamps carry no timezone or DST offset, it is ambiguous whether the repeated 1:00 AM hour was merged, overwritten, or dropped in the source feed.
-3. **April 18, 2023 morning outage (11 `NaN` rows):** Midnight through `10:00 AM` is missing. The 13 observed hours sum to **1,215.0** crossings, which undercounts the morning commute. I imputed `West` and `East` using the median for that same weekday and hour over the **preceding 4 weeks** and recomputed `Total = West + East`, giving an imputed daily estimate of **2,152.0** crossings.
-4. **November 13–18, 2026 suspected sensor outage (133 consecutive zero-count hours):** From `2026-11-13 00:00` through `2026-11-18 12:00`, the counter recorded `0.0` every hour, including weekday rush hours (observed daily sums of `0.0` for Nov 13–17 and `1,693.0` for Nov 18). Treating this as a suspected sensor outage rather than true zero ridership, I imputed those hours with the same past-4-week `(weekday, hour)` median rule, yielding imputed daily estimates of **2,045.0–3,811.0** crossings without using any future data.
+### Daylight Saving Time (4 Records)
 
----
+Four missing values occurred at 2:00 AM during March of
+each year from 2023 to 2026.
 
-## Key Insights from the Data
+Seattle follows Daylight Saving Time, during which the
+clock moves directly from 1:59 AM to 3:00 AM.
 
-### 1. Strong Growth in 2025 and 2026
-Because 2026 ends on November 30, comparing full calendar years would be skewed. Comparing **January through November** across all four years shows steady acceleration:
-- **2023:** 2,588.5 crossings/day
-- **2024:** 2,656.7 crossings/day (+2.6%)
-- **2025:** 2,938.6 crossings/day (+10.6%)
-- **2026:** 3,589.7 crossings/day (+22.2% over 2025; **+38.7%** over 2023)
+I removed these four records because those hours did not
+actually exist. Filling them would introduce artificial counts.
 
-*(Note: 2026 includes the 6 imputed days in mid-November; excluding those 6 days does not change the strong upward trend.)*
+During the November clock change, 1:00 AM occurs twice,
+but the dataset contains only one record. Due to unavailable
+timezone information, I retained these records and documented
+this as a dataset limitation.
 
-### 2. Summer Peak vs. Winter Drop-Off
-Monthly averages follow a clear annual cycle, rising from **January (1,742.5/day)** to a **July peak (4,062.0/day)** before dropping to a **December low (1,407.9/day)**—a **2.89x** summer-to-winter amplitude. From **November (2,069.6/day)** to **December (1,407.9/day)**, average volume falls by **32.0%**.
+### Missing Hourly Counts (11 Records)
 
-### 3. Mid-Week Peak, Hourly Commute Spikes & Sidewalk Split
-Weekdays average **3,160.2/day** versus **2,052.2/day** on weekends (**1.54x**). Within the week, **Tuesday (3,509.5)**, **Wednesday (3,438.9)**, and **Thursday (3,348.9)** are higher than **Monday (2,798.5)** and **Friday (2,707.2)**, with **Saturday (2,183.9)** and **Sunday (1,921.1)** lowest.
+On April 18, 2023, bicycle counts were missing from midnight
+to 10:00 AM.
 
-At the hourly level, weekdays show two sharp commute peaks—**8:00 AM (370.7/hr)** and **5:00 PM (420.9/hr)**—while weekends form a single afternoon curve peaking at **2:00 PM (190.3/hr)**. Across all days, the busiest hours are **5:00 PM (342.3/hr)** and **8:00 AM (283.2/hr)**. The West sidewalk carries **52.9%** of total volume vs. **47.1%** on East; on weekdays at 8:00 AM, West averages **235.0** vs. **135.6** on East, whereas at 5:00 PM West averages **231.4** vs. **189.4** on East.
+I used historical median imputation by selecting observations
+from the same weekday and hour during the previous four weeks.
 
-### 4. Holiday Drops
-Observed counts drop sharply on major holidays: **Christmas Day** (`105.0` in 2023, `140.0` in 2024, `375.0` in 2025) and **Thanksgiving Thursday** (`718.0` in 2023, `631.0` in 2024, `541.0` in 2025, `765.0` in 2026).
+For example, a missing Tuesday 8:00 AM count was estimated
+using the previous four Tuesdays at 8:00 AM.
 
----
+I calculated the median separately for West and East and
+recomputed Total as West + East.
 
-## Implications for Forecasting
+The daily count increased from 1,215 observed crossings
+to an estimated 2,152 crossings after imputation.
 
-These findings directly shape how we build the December 1–7, 2026 forecast:
-1. **Trend:** The +38.7% growth since 2023 means older years sit at a lower baseline, so a recent training window or explicit trend feature is needed to avoid underpredicting late 2026.
-2. **Weekly seasonality:** Because Tue–Thu differ substantially from Mon/Fri and weekends, day-of-week structure and 7-day lags are essential.
-3. **Annual seasonality:** Volume drops 32.0% from November to December on average, so the model needs multi-year annual seasonality rather than simply projecting November levels flatly.
-4. **Holiday effects:** Thanksgiving 2026 (`2026-11-26`, `765.0`) falls exactly seven days before Thursday `2026-12-03`, so a naive 1-week lag must be adjusted or paired with holiday indicators.
+### Suspected Sensor Outage (133 Records)
+
+From November 13 to November 18, 2026, the dataset recorded
+zero crossings for 133 consecutive hours, including peak hours.
+
+Since continuous zero traffic for more than five days is
+highly unusual, I treated this as a suspected sensor outage
+and applied the same historical median imputation method.
+
+Normal zero-count observations were retained.
+
+### Why Historical Median Imputation?
+
+- Preserves hourly and weekly traffic patterns.
+- Median is less sensitive to extreme values.
+- Uses recent historical observations without future data.
+- Avoids underestimating daily traffic by deleting missing hours.
+
+| Data Quality Issue | Records | Treatment |
+|---|---:|---|
+| DST placeholder hours | 4 | Removed |
+| Missing hourly counts | 11 | Imputed |
+| Suspected sensor outage | 133 | Imputed |
+
+After preprocessing, 34,316 hourly records remained,
+with no missing values.
+
+## 3. Key Insights
+
+### Insight 1: Increasing Bicycle Traffic
+
+To ensure a fair comparison, I analyzed January to November
+across all four years.
+
+| Year | Average Daily Crossings |
+|---|---:|
+| 2023 | 2,588.5 |
+| 2024 | 2,656.7 |
+| 2025 | 2,938.6 |
+| 2026 | 3,589.7 |
+
+Average daily traffic increased by 38.7% between 2023
+and 2026, indicating a strong upward trend.
+
+### Insight 2: Annual Seasonality
+
+July recorded the highest average daily traffic of 4,062
+crossings, while December recorded the lowest at 1,407.9.
+
+July traffic was approximately 2.89 times December traffic.
+The pooled monthly average decreased by 32% from November
+to December, indicating strong annual seasonality.
+
+December averages exclude 2026 because the dataset ends
+in November.
+
+### Insight 3: Weekday and Hourly Traffic Patterns
+
+Weekdays averaged 3,160.2 daily crossings compared with
+2,052.2 on weekends, approximately 54% higher.
+
+Tuesday was the busiest day, while Sunday was the least busy.
+
+| Traffic Period | Peak Hour | Average Crossings |
+|---|---|---:|
+| Weekday morning | 8:00 AM | 370.7 |
+| Weekday evening | 5:00 PM | 420.9 |
+| Weekend afternoon | 2:00 PM | 190.3 |
+
+These patterns are consistent with weekday commuting and
+different weekend travel behavior.
+
+The West sidewalk contributed 52.9% of total traffic,
+while the East sidewalk contributed 47.1%.
+
+### Insight 4: Holiday Effects
+
+Bicycle traffic was significantly lower during Christmas
+and Thanksgiving.
+
+Thanksgiving on November 26, 2026, recorded only 765 crossings.
+This may affect the seasonal naive forecast for December 3,
+which uses the previous week's count.
+
+## 4. Conclusion
+
+The analysis identified increasing bicycle traffic,
+annual seasonality, weekly traffic patterns and holiday effects.
+
+These insights suggest that the forecasting model should
+capture recent growth, seasonal changes and weekday patterns.
+
+The seasonal naive model will remain unchanged as a baseline,
+while the candidate model can account for these additional
+patterns.
+
+Missing counts were handled based on their causes rather
+than applying a single method to every missing value.
+Imputed counts remain estimates, and the suspected sensor
+outage has not been independently confirmed.
+
+The cleaned dataset provides a foundation for forecasting
+bicycle traffic from December 1 to December 7, 2026.
